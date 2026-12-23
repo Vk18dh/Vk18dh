@@ -1,0 +1,21 @@
+{
+  "username": "Vk18dh",
+  "handle": "vk18dh",
+  "display_name": "Dhyan T Anchan",
+  "prompt_host": "vk18dh@github",
+  "card_title": "vk18dh@github: ~$ neofetch",
+  "tagline": "GitHub Profile · Public Snapshot",
+  "rows": [
+    {"key": "Name", "value": "Dhyan T Anchan", "color": "#22d3ee"},
+    {"key": "Handle", "value": "@Vk18dh (member since 2023)", "color": "#22d3ee"},
+    {"key": "Repos", "value": "16 public repositories", "color": "#39d353"},
+    {"key": "Stack", "value": "Python · TypeScript · JavaScript", "color": "#58a6ff"},
+    {"key": "Recent", "value": "CampusDevOps · LostAndFound", "color": "#f2cc60"},
+    {"key": "More", "value": "employee_bot · Slogan · stationeyes", "color": "#f2cc60"},
+    {"key": "Built", "value": "SonicSeeker · insurance-rag-system", "color": "#d2a8ff"},
+    {"key": "Also", "value": "Coastal-Climate-Risk-Dashboard", "color": "#d2a8ff"},
+    {"key": "GitHub", "value": "github.com/Vk18dh", "color": "#39d353"}
+  ],
+  "footer_prompt": "vk18dh@github:~$ echo \"keep shipping\"",
+  "footer_status": "auto-synced daily via GitHub Actions"
+}

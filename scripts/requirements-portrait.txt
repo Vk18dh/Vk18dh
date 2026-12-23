@@ -1,0 +1,6 @@
+# Local-only dependencies for converting a portrait photo into ascii-portrait.svg.
+# Not installed by the daily GitHub Actions workflow.
+pillow>=10.0.0
+numpy>=1.24.0
+opencv-python>=4.8.0
+rembg>=2.0.50
