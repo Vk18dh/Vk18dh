@@ -1,6 +1,5 @@
 <div align="center">
 
-<h3><code>vk18dh@github ~ $ whoami</code></h3>
 <table>
   <tr>
     <td valign="top"><picture><source media="(prefers-color-scheme: dark)" srcset="./cards/portrait-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./cards/portrait-light.svg" /><img src="./cards/portrait-dark.svg" width="370" alt="Monochrome ASCII portrait for Vk18dh" /></picture></td>
@@ -8,9 +7,6 @@
   </tr>
 </table>
 
-<br>
-
-<h3><code>vk18dh@github ~ $ ./contributions.sh</code></h3>
 <picture><source media="(prefers-color-scheme: dark)" srcset="./cards/heatmap-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./cards/heatmap-light.svg" /><img src="./cards/heatmap-dark.svg" width="860" alt="Vk18dh contribution heatmap, refreshed daily" /></picture>
 
 <br><br>
@@ -32,7 +28,8 @@
 
 <br>
 
-<h3><code>vk18dh@github ~ $ ls ~/projects</code></h3>
+<picture><source media="(prefers-color-scheme: dark)" srcset="./cards/title-projects-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./cards/title-projects-light.svg" /><img src="./cards/title-projects-dark.svg" width="860" alt="Projects" /></picture>
+
 <table>
   <tr>
     <td valign="top"><a href="https://github.com/Vk18dh/CampusDevOps"><picture><source media="(prefers-color-scheme: dark)" srcset="./cards/project-campusdevops-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./cards/project-campusdevops-light.svg" /><img src="./cards/project-campusdevops-dark.svg" width="424" alt="CampusDevOps repository" /></picture></a></td>
@@ -46,7 +43,6 @@
 
 <br>
 
-<h3><code>vk18dh@github ~ $ ./dino-runner.sh</code></h3>
 <picture><source media="(prefers-color-scheme: dark)" srcset="./cards/dino-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./cards/dino-light.svg" /><img src="./cards/dino-dark.svg" width="860" alt="Dynamic contribution-seeded Dino runner game" /></picture>
 
 <br><br>

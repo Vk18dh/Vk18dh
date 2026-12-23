@@ -8,6 +8,7 @@ Render all dual-theme (dark & light) Cyber Cyan animated SVG cards into cards/:
   - stats-{dark,light}.svg         (dropping square block towers)
   - languages-{dark,light}.svg     (100-square 1% waffle grid)
   - project-<repo>-{dark,light}.svg (4 clickable repo cards)
+  - title-projects-{dark,light}.svg (sleek hairline header above project grid)
   - footer-{dark,light}.svg        (animated git push progress bar)
   - dino-{dark,light}.svg          (animated Chrome-Dino seeded by contributions)
   - portrait-{dark,light}.svg      (optional; skipped with --skip-portrait in CI)
@@ -988,6 +989,23 @@ def render_dino_card(contrib, stats, profile, pal, theme_name, static=False):
     return "".join(parts)
 
 
+def render_section_bar(title_left, title_right, pal):
+    """Minimal borderless hairline header matching the cards' exact type scale."""
+    w, h = 860, 28
+    parts = [
+        f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" '
+        f'viewBox="0 0 {w} {h}" font-family="{FONT}">',
+        f'<rect x="4" y="8" width="9" height="9" rx="2" fill="{pal["accent"]}"/>',
+        f'<text x="20" y="16.5" font-size="11.5" font-weight="700" fill="{pal["text"]}">'
+        f'{html.escape(title_left)}</text>',
+        f'<text x="{w - 4}" y="16.5" font-size="10.5" fill="{pal["muted"]}" text-anchor="end">'
+        f'{html.escape(title_right)}</text>',
+        f'<line x1="0" y1="{h - 2}" x2="{w}" y2="{h - 2}" stroke="{pal["divider"]}" stroke-width="1"/>',
+        "</svg>",
+    ]
+    return "".join(parts)
+
+
 def render_footer(profile, pal, theme_name, static=False):
     w, h = 860, 88
     n_sq = 24
@@ -1071,9 +1089,10 @@ def main():
         write_svg(f"stack-{theme_name}.svg", render_stack_card(profile, pal, theme_name, static=static))
         write_svg(f"stats-{theme_name}.svg", render_stats_towers(contrib, stats, pal, theme_name, static=static))
         write_svg(f"languages-{theme_name}.svg", render_languages_waffle(stats, pal, theme_name, static=static))
+        write_svg(f"title-projects-{theme_name}.svg", render_section_bar("projects", "ls ~/projects · click a card to open", pal))
         write_svg(f"dino-{theme_name}.svg", render_dino_card(contrib, stats, profile, pal, theme_name, static=static))
         write_svg(f"footer-{theme_name}.svg", render_footer(profile, pal, theme_name, static=static))
-        written += 8
+        written += 9
 
         for idx, repo in enumerate(stats.get("featured_repos", [])[:4]):
             slug = slugify(repo["name"])
