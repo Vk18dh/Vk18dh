@@ -4,17 +4,12 @@ Convert a prepped grayscale portrait (source-prepped.png) into a clean,
 monochrome ASCII-art SVG that types itself in row by row via SMIL clip wipes
 with a sweeping block cursor, then freezes.
 
-Uses positive polarity by default on the dark terminal background: bright skin
-and highlights map to dense light-gray characters, dark hair/brows/eyes/beard
-stay dark and legible, and the exterior white background stays blank. Set
-INVERT=1 to flip polarity (line-art/negative mode).
-
-If no source image exists yet, generates a sharp monochrome terminal emblem
-derived from the user's monogram/identicon so the profile README still renders
-cleanly until a portrait photo is provided.
+Supports both dark and light GitHub themes:
+  - dark  (default): positive polarity (bright skin -> dense light-gray ink)
+  - light          : ink-on-paper polarity (dark hair/features -> dense charcoal ink)
 
 Usage:
-    python scripts/make_ascii_svg.py [source-prepped.png] [ascii-portrait.svg]
+    python scripts/make_ascii_svg.py [source-prepped.png] [out.svg] [--theme dark|light]
     COLS=150 python scripts/make_ascii_svg.py
     STATIC=1 python scripts/make_ascii_svg.py
 """
@@ -30,45 +25,56 @@ from PIL import Image, ImageEnhance
 HERE = os.path.dirname(os.path.abspath(__file__))
 PROFILE_PATH = os.path.join(HERE, "profile.json")
 DEFAULT_SRC = os.path.join(HERE, "..", "source-prepped.png")
-DEFAULT_OUT = os.path.join(HERE, "..", "ascii-portrait.svg")
+DEFAULT_OUT = os.path.join(HERE, "..", "cards", "portrait-dark.svg")
 
-# Matches info-card.svg height (400px) so the side-by-side table aligns cleanly.
 CANVAS_W = 370
 CANVAS_H = 400
 TITLEBAR_H = 30
 STATUS_H = 30
 
 COLS = int(os.environ.get("COLS", 150))
-RAMP = " .`:-=+*cs#%@"  # sparse (dark on screen) -> dense (bright on screen)
+RAMP = " .`:-=+*cs#%@"  # sparse -> dense
 
-CONTRAST = 1.15
-BRIGHTNESS = 1.0
-GAMMA = float(os.environ.get("GAMMA", 1.1))
-MIN_VAL = float(os.environ.get("MIN_VAL", 0.05))
-INVERT = bool(os.environ.get("INVERT"))
-
-BG = "#0d1117"
-BG2 = "#111722"
-FRAME = "#30363d"
-TITLE_TEXT = "#7d8590"
-INK = "#c9d1d9"
-ACCENT = "#22d3ee"
-CURSOR = "#c9d1d9"
+THEMES = {
+    "dark": {
+        "bg": "#0d1117",
+        "bg2": "#101824",
+        "frame": "#1f3d4f",
+        "divider": "#263241",
+        "title_text": "#8b949e",
+        "ink": "#d1dde8",
+        "accent": "#22d3ee",
+        "cursor": "#22d3ee",
+        "invert": False,
+        "gamma": 1.1,
+        "min_val": 0.05,
+        "contrast": 1.15,
+    },
+    "light": {
+        "bg": "#ffffff",
+        "bg2": "#f0f9ff",
+        "frame": "#bae6fd",
+        "divider": "#d8e6ef",
+        "title_text": "#57606a",
+        "ink": "#0f172a",
+        "accent": "#0891b2",
+        "cursor": "#0891b2",
+        "invert": True,
+        "gamma": 0.78,
+        "min_val": 0.04,
+        "contrast": 1.25,
+    },
+}
 
 
 def load_profile():
     if os.path.exists(PROFILE_PATH):
         with open(PROFILE_PATH, encoding="utf-8") as f:
             return json.load(f)
-    return {
-        "username": "Vk18dh",
-        "display_name": "Dhyan T Anchan",
-        "prompt_host": "vk18dh@github",
-    }
+    return {"username": "Vk18dh", "display_name": "Dhyan T Anchan", "prompt_host": "vk18dh@github"}
 
 
 def exterior_white_mask(arr, thresh=250):
-    """Flood-fill pure-white exterior background pixels from image borders."""
     h, w = arr.shape
     is_bg = np.zeros((h, w), dtype=bool)
     q = deque()
@@ -91,12 +97,11 @@ def exterior_white_mask(arr, thresh=250):
     return is_bg
 
 
-def image_to_rows(src_path, cols):
+def image_to_rows(src_path, cols, palette):
     im = Image.open(src_path).convert("L")
     arr = np.array(im)
     bg = exterior_white_mask(arr, thresh=250)
 
-    # Crop tightly around the subject so the portrait fills the terminal card.
     ys, xs = np.where(~bg)
     if len(xs) > 0:
         pad = 6
@@ -107,13 +112,16 @@ def image_to_rows(src_path, cols):
     else:
         bg_im = Image.fromarray(np.zeros_like(arr, dtype=np.uint8), mode="L")
 
-    im = ImageEnhance.Brightness(im).enhance(BRIGHTNESS)
-    im = ImageEnhance.Contrast(im).enhance(CONTRAST)
+    im = ImageEnhance.Contrast(im).enhance(palette["contrast"])
     rows = round(cols * (im.height / im.width) * 8 / 15)
     im_s = im.resize((cols, rows), Image.LANCZOS)
     bg_s = bg_im.resize((cols, rows), Image.BILINEAR)
     px = im_s.load()
     bpx = bg_s.load()
+
+    invert = bool(os.environ.get("INVERT")) if "INVERT" in os.environ else palette["invert"]
+    gamma = float(os.environ.get("GAMMA", palette["gamma"]))
+    min_val = float(os.environ.get("MIN_VAL", palette["min_val"]))
 
     lines = []
     for y in range(rows):
@@ -123,68 +131,22 @@ def image_to_rows(src_path, cols):
                 chars.append(" ")
                 continue
             lum = px[x, y] / 255.0
-            val = (1.0 - pow(lum, GAMMA)) if INVERT else pow(lum, GAMMA)
-            val = max(0.0, (val - MIN_VAL) / max(1e-5, 1.0 - MIN_VAL))
+            val = (1.0 - pow(lum, gamma)) if invert else pow(lum, gamma)
+            val = max(0.0, (val - min_val) / max(1e-5, 1.0 - min_val))
             idx = int(val * (len(RAMP) - 1) + 0.5)
             chars.append(RAMP[max(0, min(len(RAMP) - 1, idx))])
         lines.append("".join(chars))
     return lines, cols, rows
 
 
-def identicon_to_rows(img_path):
-    """Turn a crisp GitHub identicon/emblem into clean retro block ASCII."""
-    im = Image.open(img_path).convert("L")
-    w, h = im.size
-    px = im.load()
-    xs = [x for y in range(h) for x in range(w) if px[x, y] < 220]
-    ys = [y for y in range(h) for x in range(w) if px[x, y] < 220]
-    if xs and ys:
-        im = im.crop((min(xs), min(ys), max(xs) + 1, max(ys) + 1))
+def render_portrait_svg(src_path, profile, theme="dark", static=False, cols=None):
+    pal = THEMES[theme]
+    cols = cols or COLS
+    rows_txt, cols, rows = image_to_rows(src_path, cols, pal)
 
-    cols = 46
-    rows = 24
-    im = im.resize((cols, rows), Image.NEAREST)
-    px = im.load()
-
-    lines = []
-    for y in range(rows):
-        row = []
-        for x in range(cols):
-            row.append(("#" if (x + y) % 2 == 0 else "@") if px[x, y] < 215 else " ")
-        lines.append("".join(row))
-    return lines, cols, rows
-
-
-def fallback_monogram_rows(username):
-    """Clean centered terminal code emblem when no photo or identicon is supplied."""
-    art = [
-        "          .::::::::::::::::::::::.          ",
-        "        ::                        ::        ",
-        "       :    ##              ##      :       ",
-        "      :     ##              ##       :      ",
-        "      :     ##      ##      ##       :      ",
-        "      :     ##     ####     ##       :      ",
-        "      :     ##    ##  ##    ##       :      ",
-        "      :     ##   ##    ##   ##       :      ",
-        "      :     ######      ######       :      ",
-        "      :                              :      ",
-        "      :     +--------------------+   :      ",
-        "      :     |  > init profile    |   :      ",
-        "      :     |  > user: %-8s  |   :      " % username[:8],
-        "      :     |  > status: ready   |   :      ",
-        "      :     +--------------------+   :      ",
-        "       :                            :       ",
-        "        ::                        ::        ",
-        "          '::::::::::::::::::::::'          ",
-    ]
-    return art, len(art[0]), len(art)
-
-
-def render_svg(rows_txt, cols, rows, profile, static=False, mode_label="./portrait.sh", pad_x=10, pad_y=8):
+    pad_x, pad_y = 10, 8
     avail_w = CANVAS_W - pad_x * 2
     avail_h = CANVAS_H - TITLEBAR_H - STATUS_H - pad_y * 2
-
-    # Maintain ~1:1.875 monospace aspect without distortion or overflow.
     aspect = 15 / 8
     cell_w = min(avail_w / cols, avail_h / (rows * aspect))
     cell_h = cell_w * aspect
@@ -193,8 +155,9 @@ def render_svg(rows_txt, cols, rows, profile, static=False, mode_label="./portra
     art_left = (CANVAS_W - art_w) / 2
     art_top = TITLEBAR_H + (CANVAS_H - TITLEBAR_H - STATUS_H - art_h) / 2
 
-    row_dur = 4.8 / rows
+    row_dur = 4.6 / rows
     stagger = row_dur
+    gid = f"pbg_{theme}"
 
     host = html.escape(profile.get("prompt_host", f"{profile['username'].lower()}@github"))
     name = html.escape(profile.get("display_name", profile["username"]))
@@ -204,20 +167,20 @@ def render_svg(rows_txt, cols, rows, profile, static=False, mode_label="./portra
         f'viewBox="0 0 {CANVAS_W} {CANVAS_H}" '
         f'font-family="ui-monospace, SFMono-Regular, Menlo, Consolas, monospace">',
         "<defs>"
-        f'<linearGradient id="pbg" x1="0" y1="0" x2="0" y2="1">'
-        f'<stop offset="0" stop-color="{BG2}"/><stop offset="1" stop-color="{BG}"/>'
+        f'<linearGradient id="{gid}" x1="0" y1="0" x2="0" y2="1">'
+        f'<stop offset="0" stop-color="{pal["bg2"]}"/><stop offset="1" stop-color="{pal["bg"]}"/>'
         "</linearGradient></defs>",
-        f'<rect width="{CANVAS_W}" height="{CANVAS_H}" rx="12" fill="url(#pbg)"/>',
+        f'<rect width="{CANVAS_W}" height="{CANVAS_H}" rx="12" fill="url(#{gid})"/>',
         f'<rect x="0.5" y="0.5" width="{CANVAS_W - 1}" height="{CANVAS_H - 1}" rx="12" '
-        f'fill="none" stroke="{FRAME}" stroke-width="1"/>',
-        f'<line x1="0" y1="{TITLEBAR_H}" x2="{CANVAS_W}" y2="{TITLEBAR_H}" stroke="{FRAME}"/>',
+        f'fill="none" stroke="{pal["frame"]}" stroke-width="1"/>',
+        f'<line x1="0" y1="{TITLEBAR_H}" x2="{CANVAS_W}" y2="{TITLEBAR_H}" stroke="{pal["divider"]}"/>',
     ]
 
     for i, dotcol in enumerate(["#ff5f56", "#ffbd2e", "#27c93f"]):
-        parts.append(f'<circle cx="{18 + i * 16}" cy="{TITLEBAR_H / 2}" r="5" fill="{dotcol}"/>')
+        parts.append(f'<circle cx="{18 + i * 16}" cy="{TITLEBAR_H / 2}" r="4.8" fill="{dotcol}"/>')
     parts.append(
-        f'<text x="{CANVAS_W / 2}" y="{TITLEBAR_H / 2 + 4}" fill="{TITLE_TEXT}" '
-        f'font-size="11.5" text-anchor="middle">{host}: ~$ {html.escape(mode_label)}</text>'
+        f'<text x="{CANVAS_W / 2}" y="{TITLEBAR_H / 2 + 4}" fill="{pal["title_text"]}" '
+        f'font-size="11.5" text-anchor="middle">{host}: ~$ ./portrait.sh</text>'
     )
 
     font_size = cell_h * 0.88
@@ -227,23 +190,23 @@ def render_svg(rows_txt, cols, rows, profile, static=False, mode_label="./portra
         delay = ry * stagger
         safe = html.escape(line)
         text = (
-            f'<text xml:space="preserve" x="{art_left:.1f}" y="{y:.1f}" fill="{INK}" '
+            f'<text xml:space="preserve" x="{art_left:.1f}" y="{y:.1f}" fill="{pal["ink"]}" '
             f'font-size="{font_size:.2f}" textLength="{art_w:.1f}" lengthAdjust="spacing">{safe}</text>'
         )
-
         if static:
             parts.append(text)
             continue
 
+        cid = f"r_{theme}_{ry}"
         parts.append(
-            f'<clipPath id="r{ry}"><rect x="{art_left:.1f}" y="{row_y:.1f}" height="{cell_h + 0.5:.2f}" width="0">'
+            f'<clipPath id="{cid}"><rect x="{art_left:.1f}" y="{row_y:.1f}" height="{cell_h + 0.5:.2f}" width="0">'
             f'<animate attributeName="width" from="0" to="{art_w:.1f}" begin="{delay:.3f}s" '
             f'dur="{row_dur:.3f}s" fill="freeze"/></rect></clipPath>'
         )
-        parts.append(f'<g clip-path="url(#r{ry})">{text}</g>')
+        parts.append(f'<g clip-path="url(#{cid})">{text}</g>')
         parts.append(
             f'<rect y="{row_y + 0.5:.1f}" width="{max(cell_w, 2.0):.2f}" height="{max(cell_h - 1.0, 2.0):.2f}" '
-            f'fill="{CURSOR}" opacity="0">'
+            f'fill="{pal["cursor"]}" opacity="0">'
             f'<animate attributeName="x" from="{art_left:.1f}" to="{art_left + art_w:.1f}" '
             f'begin="{delay:.3f}s" dur="{row_dur:.3f}s" fill="freeze"/>'
             f'<set attributeName="opacity" to="0.85" begin="{delay:.3f}s"/>'
@@ -252,16 +215,16 @@ def render_svg(rows_txt, cols, rows, profile, static=False, mode_label="./portra
 
     status_line_y = CANVAS_H - STATUS_H
     status_y = status_line_y + 19
-    parts.append(f'<line x1="0" y1="{status_line_y}" x2="{CANVAS_W}" y2="{status_line_y}" stroke="{FRAME}"/>')
+    parts.append(f'<line x1="0" y1="{status_line_y}" x2="{CANVAS_W}" y2="{status_line_y}" stroke="{pal["divider"]}"/>')
     prefix = f"{profile.get('prompt_host', 'user@github')}:~$ whoami "
     full_status = prefix + profile.get("display_name", profile["username"])
     parts.append(
-        f'<text x="16" y="{status_y}" fill="{TITLE_TEXT}" font-size="11">'
-        f'{host}:~$ whoami <tspan fill="{ACCENT}">{name}</tspan></text>'
+        f'<text x="16" y="{status_y}" fill="{pal["title_text"]}" font-size="11">'
+        f'{host}:~$ whoami <tspan fill="{pal["accent"]}">{name}</tspan></text>'
     )
     cursor_x = min(16 + len(full_status) * 6.05 + 4, CANVAS_W - 18)
     parts.append(
-        f'<rect x="{cursor_x:.1f}" y="{status_y - 10}" width="6.5" height="12" fill="{INK}">'
+        f'<rect x="{cursor_x:.1f}" y="{status_y - 10}" width="6.5" height="12" fill="{pal["accent"]}">'
         '<animate attributeName="opacity" values="1;1;0;0" keyTimes="0;0.5;0.51;1" '
         'dur="1s" repeatCount="indefinite"/></rect>'
     )
@@ -271,33 +234,25 @@ def render_svg(rows_txt, cols, rows, profile, static=False, mode_label="./portra
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
-    is_identicon = "--identicon" in sys.argv[1:]
-    src = args[0] if len(args) > 0 else DEFAULT_SRC
-    out = args[1] if len(args) > 1 else DEFAULT_OUT
+    theme = "dark"
+    pos_args = []
+    i = 1
+    while i < len(sys.argv):
+        if sys.argv[i] == "--theme" and i + 1 < len(sys.argv):
+            theme = sys.argv[i + 1]
+            i += 2
+        else:
+            pos_args.append(sys.argv[i])
+            i += 1
+    src = pos_args[0] if len(pos_args) > 0 else DEFAULT_SRC
+    out = pos_args[1] if len(pos_args) > 1 else DEFAULT_OUT
     static = bool(os.environ.get("STATIC"))
     profile = load_profile()
-
-    if is_identicon and os.path.exists(src):
-        rows_txt, cols, rows = identicon_to_rows(src)
-        mode_label = "./avatar.sh"
-        pad_x, pad_y = 24, 18
-    elif os.path.exists(src):
-        rows_txt, cols, rows = image_to_rows(src, COLS)
-        mode_label = "./portrait.sh"
-        pad_x, pad_y = 10, 8
-    else:
-        rows_txt, cols, rows = fallback_monogram_rows(profile["username"])
-        mode_label = "./whoami.sh"
-        pad_x, pad_y = 24, 18
-
-    svg = render_svg(
-        rows_txt, cols, rows, profile, static=static,
-        mode_label=mode_label, pad_x=pad_x, pad_y=pad_y,
-    )
+    svg = render_portrait_svg(src, profile, theme=theme, static=static)
+    os.makedirs(os.path.dirname(os.path.abspath(out)), exist_ok=True)
     with open(out, "w", encoding="utf-8") as f:
         f.write(svg)
-    print(f"wrote {out} ({len(svg)} bytes; {CANVAS_W}x{CANVAS_H}; {cols}x{rows})")
+    print(f"wrote {out} ({len(svg)} bytes; theme={theme})")
 
 
 if __name__ == "__main__":

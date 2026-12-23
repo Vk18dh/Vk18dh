@@ -1,0 +1,109 @@
+{
+  "username": "Vk18dh",
+  "generated_at": "2026-12-23T10:43:52Z",
+  "followers": 4,
+  "owned_public_repos": 17,
+  "total_public_repos": 21,
+  "total_commits": 91,
+  "total_stars": 0,
+  "languages_100": [
+    {
+      "name": "Python",
+      "pct": 66,
+      "bytes": 1567092,
+      "color": "#3572A5"
+    },
+    {
+      "name": "TypeScript",
+      "pct": 21,
+      "bytes": 505014,
+      "color": "#3178c6"
+    },
+    {
+      "name": "JavaScript",
+      "pct": 9,
+      "bytes": 211236,
+      "color": "#f1e05a"
+    },
+    {
+      "name": "CSS",
+      "pct": 2,
+      "bytes": 45478,
+      "color": "#663399"
+    },
+    {
+      "name": "Bicep",
+      "pct": 1,
+      "bytes": 22040,
+      "color": "#519aba"
+    },
+    {
+      "name": "HTML",
+      "pct": 1,
+      "bytes": 20327,
+      "color": "#e34c26"
+    }
+  ],
+  "featured_repos": [
+    {
+      "name": "CampusDevOps",
+      "description": "",
+      "url": "https://github.com/Vk18dh/CampusDevOps",
+      "pushed_at": "2026-12-23",
+      "stars": 0,
+      "forks": 0,
+      "primary_language": "Python",
+      "primary_color": "#3572A5",
+      "top_languages": [
+        "Python",
+        "JavaScript",
+        "CSS"
+      ]
+    },
+    {
+      "name": "insurance-rag-system",
+      "description": "",
+      "url": "https://github.com/Vk18dh/insurance-rag-system",
+      "pushed_at": "2026-11-03",
+      "stars": 0,
+      "forks": 1,
+      "primary_language": "Python",
+      "primary_color": "#3572A5",
+      "top_languages": [
+        "Python",
+        "TypeScript",
+        "Dockerfile"
+      ]
+    },
+    {
+      "name": "SonicSeeker",
+      "description": "",
+      "url": "https://github.com/Vk18dh/SonicSeeker",
+      "pushed_at": "2026-08-25",
+      "stars": 0,
+      "forks": 0,
+      "primary_language": "TypeScript",
+      "primary_color": "#3178c6",
+      "top_languages": [
+        "TypeScript",
+        "Python",
+        "CSS"
+      ]
+    },
+    {
+      "name": "employee_bot",
+      "description": "",
+      "url": "https://github.com/Vk18dh/employee_bot",
+      "pushed_at": "2026-12-21",
+      "stars": 0,
+      "forks": 0,
+      "primary_language": "Python",
+      "primary_color": "#3572A5",
+      "top_languages": [
+        "Python",
+        "JavaScript",
+        "CSS"
+      ]
+    }
+  ]
+}

@@ -4,18 +4,70 @@
   "display_name": "Dhyan T Anchan",
   "prompt_host": "vk18dh@github",
   "card_title": "vk18dh@github: ~$ neofetch",
-  "tagline": "GitHub Profile · Public Snapshot",
+  "tagline": "GitHub Profile · Live Snapshot",
+  "accent_name": "cyber-cyan",
+  "exclude_language_repos": ["winlikegod"],
   "rows": [
-    {"key": "Name", "value": "Dhyan T Anchan", "color": "#22d3ee"},
-    {"key": "Handle", "value": "@Vk18dh (member since 2023)", "color": "#22d3ee"},
-    {"key": "Repos", "value": "16 public repositories", "color": "#39d353"},
-    {"key": "Stack", "value": "Python · TypeScript · JavaScript", "color": "#58a6ff"},
-    {"key": "Recent", "value": "CampusDevOps · LostAndFound", "color": "#f2cc60"},
-    {"key": "More", "value": "employee_bot · Slogan · stationeyes", "color": "#f2cc60"},
-    {"key": "Built", "value": "SonicSeeker · insurance-rag-system", "color": "#d2a8ff"},
-    {"key": "Also", "value": "Coastal-Climate-Risk-Dashboard", "color": "#d2a8ff"},
-    {"key": "GitHub", "value": "github.com/Vk18dh", "color": "#39d353"}
+    {"key": "Name", "value": "Dhyan T Anchan", "color": "accent"},
+    {"key": "Handle", "value": "@Vk18dh (member since 2023)", "color": "accent"},
+    {"key": "Repos", "value": "17 owned · 21 total public", "color": "accent2"},
+    {"key": "Stack", "value": "Python · TypeScript · JavaScript", "color": "blue"},
+    {"key": "Cloud", "value": "Docker · Azure Bicep · Shell", "color": "blue"},
+    {"key": "Recent", "value": "CampusDevOps · LostAndFound", "color": "gold"},
+    {"key": "Built", "value": "employee_bot · insurance-rag-system", "color": "purple"},
+    {"key": "Also", "value": "SonicSeeker · stationeyes", "color": "purple"},
+    {"key": "GitHub", "value": "github.com/Vk18dh", "color": "accent"}
   ],
   "footer_prompt": "vk18dh@github:~$ echo \"keep shipping\"",
-  "footer_status": "auto-synced daily via GitHub Actions"
+  "footer_status": "auto-synced daily via GitHub Actions",
+  "about_log": [
+    {
+      "hash": "d769776",
+      "branch": "HEAD -> main",
+      "msg": "shipped CampusDevOps, LostAndFound & animated profile",
+      "date": "Dec 2026"
+    },
+    {
+      "hash": "9c4e21a",
+      "msg": "built employee_bot with Python, JS & Azure Bicep",
+      "date": "Dec 2026"
+    },
+    {
+      "hash": "7b3d80f",
+      "msg": "worked on Slogan & Coastal Climate Risk Dashboard",
+      "date": "Nov–Dec 2026"
+    },
+    {
+      "hash": "5e1a4c2",
+      "msg": "built insurance-rag-system (Python · TypeScript · Docker)",
+      "date": "Nov 2026"
+    },
+    {
+      "hash": "4a8f910",
+      "msg": "shipped SonicSeeker & stationeyes full-stack apps",
+      "date": "Aug–Oct 2026"
+    },
+    {
+      "hash": "1f2e0a3",
+      "msg": "init: joined GitHub as @Vk18dh",
+      "date": "Oct 2023"
+    }
+  ],
+  "stack": [
+    "Python",
+    "TypeScript",
+    "JavaScript",
+    "HTML",
+    "CSS",
+    "Docker",
+    "Bicep",
+    "PowerShell",
+    "Git"
+  ],
+  "featured_repos": [
+    "CampusDevOps",
+    "insurance-rag-system",
+    "SonicSeeker",
+    "employee_bot"
+  ]
 }
