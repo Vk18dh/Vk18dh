@@ -9,6 +9,7 @@ Render all dual-theme (dark & light) Cyber Cyan animated SVG cards into cards/:
   - languages-{dark,light}.svg     (100-square 1% waffle grid)
   - project-<repo>-{dark,light}.svg (4 clickable repo cards)
   - footer-{dark,light}.svg        (animated git push progress bar)
+  - dino-{dark,light}.svg          (animated Chrome-Dino seeded by contributions)
   - portrait-{dark,light}.svg      (optional; skipped with --skip-portrait in CI)
 
 Usage:
@@ -716,6 +717,274 @@ def render_project_card(repo, pal, theme_name, idx, static=False):
     return "".join(parts)
 
 
+def _pixel_rects(rows, x0, y0, ps, fill, rx=0.6):
+    """Merge horizontal runs of '#' into crisp pixel-art SVG rects."""
+    out = []
+    for ry, row in enumerate(rows):
+        cx = 0
+        while cx < len(row):
+            if row[cx] != "#":
+                cx += 1
+                continue
+            start = cx
+            while cx < len(row) and row[cx] == "#":
+                cx += 1
+            out.append(
+                f'<rect x="{x0 + start * ps:.1f}" y="{y0 + ry * ps:.1f}" '
+                f'width="{(cx - start) * ps:.1f}" height="{ps:.1f}" rx="{rx}" fill="{fill}"/>'
+            )
+    return "".join(out)
+
+
+def render_dino_card(contrib, stats, profile, pal, theme_name, static=False):
+    w, h = 860, 184
+    header_h = 32
+    ground_y = 142
+    world_w = 1120
+    loop_dur = 10.0
+    speed = world_w / loop_dur  # 112 px/s
+
+    total_contrib = int(contrib.get("total_contributions", 0))
+    longest_streak = int((contrib.get("longest_streak") or {}).get("length", 0))
+    days = contrib.get("days", [])
+
+    # Seed 4 cactus clusters from the 4 quarters of the user's real contribution year.
+    quarter_totals = [0, 0, 0, 0]
+    if days:
+        chunk = max(1, len(days) // 4)
+        for i, d in enumerate(days):
+            qi = min(3, i // chunk)
+            quarter_totals[qi] += int(d.get("count", 0))
+    q_max = max(1, max(quarter_totals))
+
+    ox_positions = [350, 565, 780, 995]
+    ramp = pal["ramp"]
+    obstacles = []
+    for qi, ox in enumerate(ox_positions):
+        qval = quarter_totals[qi]
+        ratio = qval / q_max
+        if ratio >= 0.72:
+            ch, kind = 36, 3
+            col = ramp[5]
+        elif ratio >= 0.35:
+            ch, kind = 29, 2
+            col = ramp[4]
+        else:
+            ch, kind = 22, 1
+            col = ramp[3]
+        obstacles.append((ox, ch, kind, col, qval))
+
+    # Exact collision-free parabolic jump keyframes synced with obstacle arrival.
+    dino_x = 84
+    ps = 2.6
+    dino_cx = dino_x + 8 * ps  # center of sprite (~104.8)
+    half_j = 0.36  # 0.72s total air time (~80px horizontal arc)
+    jump_stops = [(0.0, 0.0)]
+    shadow_stops = [(0.0, 1.0)]
+    for ox, ch, _, _, _ in obstacles:
+        t_hit = (ox - dino_cx) / speed
+        peak = -min(58, max(44, ch + 22))
+        pts = [
+            (t_hit - half_j, 0.0),
+            (t_hit - half_j * 0.52, peak * 0.78),
+            (t_hit, peak),
+            (t_hit + half_j * 0.52, peak * 0.78),
+            (t_hit + half_j, 0.0),
+        ]
+        for t_s, y_off in pts:
+            pct = max(0.0, min(100.0, (t_s / loop_dur) * 100.0))
+            jump_stops.append((pct, y_off))
+            sh_scale = 1.0 if y_off == 0.0 else max(0.42, 1.0 + (y_off / 95.0))
+            shadow_stops.append((pct, sh_scale))
+    jump_stops.append((100.0, 0.0))
+    shadow_stops.append((100.0, 1.0))
+    jump_stops.sort()
+    shadow_stops.sort()
+
+    jump_kf = "".join(f"{p:.2f}%{{transform:translateY({y:.1f}px)}}" for p, y in jump_stops)
+    shad_kf = "".join(f"{p:.2f}%{{transform:scaleX({s:.2f})}}" for p, s in shadow_stops)
+
+    css = (
+        f"@keyframes scrollWorld{{0%{{transform:translateX(0)}}100%{{transform:translateX(-{world_w}px)}}}}"
+        "@keyframes scrollClouds{0%{transform:translateX(0)}100%{transform:translateX(-860px)}}"
+        f"@keyframes scrollPtero{{0%{{transform:translateX(920px)}}100%{{transform:translateX(-80px)}}}}"
+        f"@keyframes dinoJump{{{jump_kf}}}"
+        f"@keyframes dinoShadow{{{shad_kf}}}"
+        "@keyframes legA{0%,49%{opacity:1}50%,100%{opacity:0}}"
+        "@keyframes legB{0%,49%{opacity:0}50%,100%{opacity:1}}"
+        "@keyframes blink{0%,49%{opacity:1}50%,100%{opacity:0}}"
+        f".world{{animation:scrollWorld {loop_dur:.1f}s linear infinite}}"
+        ".clouds{animation:scrollClouds 26s linear infinite}"
+        ".ptero{animation:scrollPtero 13s linear infinite}"
+        f".dino{{animation:dinoJump {loop_dur:.1f}s linear infinite}}"
+        f".dshadow{{transform-box:fill-box;transform-origin:center;animation:dinoShadow {loop_dur:.1f}s linear infinite}}"
+        ".la{animation:legA 0.22s step-end infinite}"
+        ".lb{animation:legB 0.22s step-end infinite}"
+        ".w1{animation:legA 0.38s step-end infinite}"
+        ".w2{animation:legB 0.38s step-end infinite}"
+        ".live{animation:blink 1.4s step-end infinite}"
+    )
+
+    parts = svg_open(w, h, theme_name, pal, css=css, static=static, grad_id=f"dbg_{theme_name}")
+    section_header(
+        parts, w,
+        "dino-runner",
+        f"HI {total_contrib:05d}  ·  STREAK {longest_streak:02d}D",
+        pal, header_h,
+    )
+
+    clip_id = f"dclip_{theme_name}"
+    parts.append(
+        f'<defs><clipPath id="{clip_id}">'
+        f'<rect x="1" y="{header_h + 1}" width="{w - 2}" height="{h - header_h - 24}"/>'
+        f'</clipPath></defs>'
+    )
+
+    parts.append(f'<g clip-path="url(#{clip_id})">')
+
+    # Subtle parallax pixel clouds
+    cloud_shape = ["...####...", ".########.", "##########"]
+    cloud_fill = "#1b2838" if theme_name == "dark" else "#dbeafe"
+    cloud_cls = "" if static else ' class="clouds"'
+    parts.append(f'<g{cloud_cls}>')
+    for shift in (0, 860):
+        for cx, cy in [(180, 56), (480, 48), (740, 62)]:
+            parts.append(_pixel_rects(cloud_shape, cx + shift, cy, 3.0, cloud_fill, rx=1.0))
+    parts.append("</g>")
+
+    # Flapping cyan pterodactyl gliding overhead
+    ptero_up = [
+        "...##...",
+        "..####..",
+        ".##..##.",
+        "########",
+        "..####..",
+    ]
+    ptero_dn = [
+        "........",
+        "########",
+        "..####..",
+        ".##..##.",
+        "...##...",
+    ]
+    ptero_cls = "" if static else ' class="ptero"'
+    ptero_y = 66
+    ptero_tx = 640 if static else 0
+    parts.append(f'<g transform="translate({ptero_tx},{ptero_y})"><g{ptero_cls}>')
+    parts.append(f'<g{"" if static else " class=\"w1\""}>{_pixel_rects(ptero_up, 0, 0, 2.8, pal["accent_soft"], rx=0.6)}</g>')
+    if not static:
+        parts.append(f'<g class="w2">{_pixel_rects(ptero_dn, 0, 0, 2.8, pal["accent_soft"], rx=0.6)}</g>')
+    parts.append("</g></g>")
+
+    # Ground line
+    parts.append(
+        f'<line x1="0" y1="{ground_y}" x2="{w}" y2="{ground_y}" '
+        f'stroke="{pal["accent"]}" stroke-opacity="0.55" stroke-width="1.5"/>'
+    )
+
+    # Scrolling world: pebbles + contribution-seeded cactus clusters (cloned for seamless wrap)
+    def cactus_svg(cx, ch, kind, col, qval):
+        stem_w = 6
+        els = []
+        if kind == 1:
+            offsets = [(0, ch)]
+        elif kind == 2:
+            offsets = [(-7, ch), (7, int(ch * 0.76))]
+        else:
+            offsets = [(-11, int(ch * 0.72)), (0, ch), (11, int(ch * 0.80))]
+        for dx, oh in offsets:
+            sx = cx + dx - stem_w / 2
+            sy = ground_y - oh
+            els.append(
+                f'<rect x="{sx:.1f}" y="{sy:.1f}" width="{stem_w}" height="{oh}" rx="2" fill="{col}">'
+                f'<title>{qval} contributions in quarter</title></rect>'
+            )
+            if oh >= 18:
+                arm_y = sy + min(7, max(4, oh * 0.28))
+                els.append(f'<rect x="{sx - 4:.1f}" y="{arm_y:.1f}" width="4" height="3" rx="1" fill="{col}"/>')
+                els.append(f'<rect x="{sx - 4:.1f}" y="{arm_y - 4:.1f}" width="3" height="6" rx="1" fill="{col}"/>')
+                els.append(f'<rect x="{sx + stem_w:.1f}" y="{arm_y + 2:.1f}" width="4" height="3" rx="1" fill="{col}"/>')
+                els.append(f'<rect x="{sx + stem_w + 1:.1f}" y="{arm_y - 3:.1f}" width="3" height="7" rx="1" fill="{col}"/>')
+        return "".join(els)
+
+    world_cls = "" if static else ' class="world"'
+    parts.append(f'<g{world_cls}>')
+    for shift in (0, world_w):
+        # Ground pebbles/dashes
+        for px in range(18, world_w, 34):
+            pw = 6 if (px // 34) % 3 == 0 else 3
+            py = ground_y + (4 if (px // 34) % 2 == 0 else 7)
+            parts.append(
+                f'<rect x="{px + shift}" y="{py}" width="{pw}" height="2" rx="1" fill="{pal["divider"]}"/>'
+            )
+        for ox, ch, kind, col, qval in obstacles:
+            parts.append(cactus_svg(ox + shift, ch, kind, col, qval))
+    parts.append("</g>")
+
+    # Dino ground shadow (shrinks automatically during jumps)
+    shad_cls = "" if static else ' class="dshadow"'
+    parts.append(
+        f'<ellipse{shad_cls} cx="{dino_x + 8 * ps:.1f}" cy="{ground_y + 1.5:.1f}" '
+        f'rx="13" ry="2.2" fill="{pal["accent"]}" fill-opacity="0.22"/>'
+    )
+
+    # Pixel-art T-Rex sprite (positioned via outer wrapper; inner <g class="dino"> animates jump)
+    dino_body = [
+        "........#######.",
+        ".......##.#####.",
+        ".......########.",
+        ".......########.",
+        ".......#####....",
+        ".......########.",
+        "#.....######....",
+        "#....#######....",
+        "##..########.#..",
+        "###.########....",
+        ".##########.....",
+        "..########......",
+        "...######.......",
+    ]
+    dino_legs_a = [
+        "...##..##.......",
+        "...##...#.......",
+        "...###..........",
+    ]
+    dino_legs_b = [
+        "....##.##.......",
+        "....#..##.......",
+        ".......###......",
+    ]
+    dino_y = ground_y - 16 * ps + 0.5
+    dino_ink = pal["text"]
+    eye_col = pal["accent"]
+    dino_cls = "" if static else ' class="dino"'
+    parts.append(f'<g transform="translate({dino_x:.1f},{dino_y:.1f})"><g{dino_cls}>')
+    parts.append(_pixel_rects(dino_body, 0, 0, ps, dino_ink, rx=0.45))
+    # Bright cyan eye pixel
+    parts.append(f'<rect x="{9 * ps:.1f}" y="{1 * ps:.1f}" width="{ps:.1f}" height="{ps:.1f}" rx="0.4" fill="{eye_col}"/>')
+    parts.append(f'<g{"" if static else " class=\"la\""}>{_pixel_rects(dino_legs_a, 0, 13 * ps, ps, dino_ink, rx=0.45)}</g>')
+    if not static:
+        parts.append(f'<g class="lb">{_pixel_rects(dino_legs_b, 0, 13 * ps, ps, dino_ink, rx=0.45)}</g>')
+    parts.append("</g></g>")
+
+    parts.append("</g>")  # end clipPath
+
+    # Subtle bottom bar
+    parts.append(
+        f'<text x="20" y="{h - 10}" font-size="10" fill="{pal["muted"]}">'
+        f'cactus heights seeded from your 4-quarter contribution activity · updates daily</text>'
+    )
+    parts.append(
+        f'<circle{"" if static else " class=\"live\""} cx="{w - 92}" cy="{h - 13.5}" r="3" fill="{pal["accent"]}"/>'
+    )
+    parts.append(
+        f'<text x="{w - 20}" y="{h - 10}" font-size="10" font-weight="600" '
+        f'fill="{pal["accent"]}" text-anchor="end">AUTO-PLAY</text>'
+    )
+    parts.append("</svg>")
+    return "".join(parts)
+
+
 def render_footer(profile, pal, theme_name, static=False):
     w, h = 860, 88
     n_sq = 24
@@ -799,8 +1068,9 @@ def main():
         write_svg(f"stack-{theme_name}.svg", render_stack_card(profile, pal, theme_name, static=static))
         write_svg(f"stats-{theme_name}.svg", render_stats_towers(contrib, stats, pal, theme_name, static=static))
         write_svg(f"languages-{theme_name}.svg", render_languages_waffle(stats, pal, theme_name, static=static))
+        write_svg(f"dino-{theme_name}.svg", render_dino_card(contrib, stats, profile, pal, theme_name, static=static))
         write_svg(f"footer-{theme_name}.svg", render_footer(profile, pal, theme_name, static=static))
-        written += 7
+        written += 8
 
         for idx, repo in enumerate(stats.get("featured_repos", [])[:4]):
             slug = slugify(repo["name"])

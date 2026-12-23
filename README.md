@@ -46,6 +46,11 @@
 
 <br>
 
+<h3><code>vk18dh@github ~ $ ./dino-runner.sh</code></h3>
+<picture><source media="(prefers-color-scheme: dark)" srcset="./cards/dino-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./cards/dino-light.svg" /><img src="./cards/dino-dark.svg" width="860" alt="Dynamic contribution-seeded Dino runner game" /></picture>
+
+<br><br>
+
 <picture><source media="(prefers-color-scheme: dark)" srcset="./cards/footer-dark.svg" /><source media="(prefers-color-scheme: light)" srcset="./cards/footer-light.svg" /><img src="./cards/footer-dark.svg" width="860" alt="git push origin main — Everything up-to-date" /></picture>
 
 </div>
