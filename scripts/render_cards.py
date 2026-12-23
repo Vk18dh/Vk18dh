@@ -871,7 +871,8 @@ def render_dino_card(contrib, stats, profile, pal, theme_name, static=False):
     ptero_y = 66
     ptero_tx = 640 if static else 0
     parts.append(f'<g transform="translate({ptero_tx},{ptero_y})"><g{ptero_cls}>')
-    parts.append(f'<g{"" if static else " class=\"w1\""}>{_pixel_rects(ptero_up, 0, 0, 2.8, pal["accent_soft"], rx=0.6)}</g>')
+    w1_cls = "" if static else ' class="w1"'
+    parts.append(f'<g{w1_cls}>{_pixel_rects(ptero_up, 0, 0, 2.8, pal["accent_soft"], rx=0.6)}</g>')
     if not static:
         parts.append(f'<g class="w2">{_pixel_rects(ptero_dn, 0, 0, 2.8, pal["accent_soft"], rx=0.6)}</g>')
     parts.append("</g></g>")
@@ -962,7 +963,8 @@ def render_dino_card(contrib, stats, profile, pal, theme_name, static=False):
     parts.append(_pixel_rects(dino_body, 0, 0, ps, dino_ink, rx=0.45))
     # Bright cyan eye pixel
     parts.append(f'<rect x="{9 * ps:.1f}" y="{1 * ps:.1f}" width="{ps:.1f}" height="{ps:.1f}" rx="0.4" fill="{eye_col}"/>')
-    parts.append(f'<g{"" if static else " class=\"la\""}>{_pixel_rects(dino_legs_a, 0, 13 * ps, ps, dino_ink, rx=0.45)}</g>')
+    la_cls = "" if static else ' class="la"'
+    parts.append(f'<g{la_cls}>{_pixel_rects(dino_legs_a, 0, 13 * ps, ps, dino_ink, rx=0.45)}</g>')
     if not static:
         parts.append(f'<g class="lb">{_pixel_rects(dino_legs_b, 0, 13 * ps, ps, dino_ink, rx=0.45)}</g>')
     parts.append("</g></g>")
@@ -974,8 +976,9 @@ def render_dino_card(contrib, stats, profile, pal, theme_name, static=False):
         f'<text x="20" y="{h - 10}" font-size="10" fill="{pal["muted"]}">'
         f'cactus heights seeded from your 4-quarter contribution activity · updates daily</text>'
     )
+    live_cls = "" if static else ' class="live"'
     parts.append(
-        f'<circle{"" if static else " class=\"live\""} cx="{w - 92}" cy="{h - 13.5}" r="3" fill="{pal["accent"]}"/>'
+        f'<circle{live_cls} cx="{w - 92}" cy="{h - 13.5}" r="3" fill="{pal["accent"]}"/>'
     )
     parts.append(
         f'<text x="{w - 20}" y="{h - 10}" font-size="10" font-weight="600" '
