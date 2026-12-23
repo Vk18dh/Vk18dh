@@ -4,20 +4,27 @@ Convert a prepped grayscale portrait (source-prepped.png) into a clean,
 monochrome ASCII-art SVG that types itself in row by row via SMIL clip wipes
 with a sweeping block cursor, then freezes.
 
+Uses positive polarity by default on the dark terminal background: bright skin
+and highlights map to dense light-gray characters, dark hair/brows/eyes/beard
+stay dark and legible, and the exterior white background stays blank. Set
+INVERT=1 to flip polarity (line-art/negative mode).
+
 If no source image exists yet, generates a sharp monochrome terminal emblem
 derived from the user's monogram/identicon so the profile README still renders
 cleanly until a portrait photo is provided.
 
 Usage:
     python scripts/make_ascii_svg.py [source-prepped.png] [ascii-portrait.svg]
-    COLS=120 python scripts/make_ascii_svg.py
+    COLS=150 python scripts/make_ascii_svg.py
     STATIC=1 python scripts/make_ascii_svg.py
 """
+from collections import deque
 import html
 import json
 import os
 import sys
 
+import numpy as np
 from PIL import Image, ImageEnhance
 
 HERE = os.path.dirname(os.path.abspath(__file__))
@@ -30,17 +37,15 @@ CANVAS_W = 370
 CANVAS_H = 400
 TITLEBAR_H = 30
 STATUS_H = 30
-PAD_X = 24
-PAD_Y = 18
 
-COLS = int(os.environ.get("COLS", 88))
-ROWS = round(COLS * 8 / 15)  # compensates for ~1:1.875 monospace char aspect
-RAMP = " .`:-=+*cs#%@"  # bright (sparse) -> dark (dense)
+COLS = int(os.environ.get("COLS", 150))
+RAMP = " .`:-=+*cs#%@"  # sparse (dark on screen) -> dense (bright on screen)
 
-CONTRAST = 1.08
+CONTRAST = 1.15
 BRIGHTNESS = 1.0
-GAMMA = 1.15
-WHITE_FLOOR = 0.84
+GAMMA = float(os.environ.get("GAMMA", 1.1))
+MIN_VAL = float(os.environ.get("MIN_VAL", 0.05))
+INVERT = bool(os.environ.get("INVERT"))
 
 BG = "#0d1117"
 BG2 = "#111722"
@@ -62,31 +67,73 @@ def load_profile():
     }
 
 
-def image_to_rows(src_path, cols, rows):
+def exterior_white_mask(arr, thresh=250):
+    """Flood-fill pure-white exterior background pixels from image borders."""
+    h, w = arr.shape
+    is_bg = np.zeros((h, w), dtype=bool)
+    q = deque()
+    for x in range(w):
+        for y in (0, h - 1):
+            if arr[y, x] >= thresh and not is_bg[y, x]:
+                is_bg[y, x] = True
+                q.append((y, x))
+    for y in range(h):
+        for x in (0, w - 1):
+            if arr[y, x] >= thresh and not is_bg[y, x]:
+                is_bg[y, x] = True
+                q.append((y, x))
+    while q:
+        cy, cx = q.popleft()
+        for ny, nx in ((cy - 1, cx), (cy + 1, cx), (cy, cx - 1), (cy, cx + 1)):
+            if 0 <= ny < h and 0 <= nx < w and not is_bg[ny, nx] and arr[ny, nx] >= thresh:
+                is_bg[ny, nx] = True
+                q.append((ny, nx))
+    return is_bg
+
+
+def image_to_rows(src_path, cols):
     im = Image.open(src_path).convert("L")
+    arr = np.array(im)
+    bg = exterior_white_mask(arr, thresh=250)
+
+    # Crop tightly around the subject so the portrait fills the terminal card.
+    ys, xs = np.where(~bg)
+    if len(xs) > 0:
+        pad = 6
+        x0, x1 = max(0, int(xs.min()) - pad), min(arr.shape[1], int(xs.max()) + pad)
+        y0, y1 = max(0, int(ys.min()) - pad), min(arr.shape[0], int(ys.max()) + pad)
+        im = im.crop((x0, y0, x1, y1))
+        bg_im = Image.fromarray((bg[y0:y1, x0:x1].astype(np.uint8)) * 255, mode="L")
+    else:
+        bg_im = Image.fromarray(np.zeros_like(arr, dtype=np.uint8), mode="L")
+
     im = ImageEnhance.Brightness(im).enhance(BRIGHTNESS)
     im = ImageEnhance.Contrast(im).enhance(CONTRAST)
-    im = im.resize((cols, rows), Image.LANCZOS)
-    px = im.load()
+    rows = round(cols * (im.height / im.width) * 8 / 15)
+    im_s = im.resize((cols, rows), Image.LANCZOS)
+    bg_s = bg_im.resize((cols, rows), Image.BILINEAR)
+    px = im_s.load()
+    bpx = bg_s.load()
 
     lines = []
     for y in range(rows):
         chars = []
         for x in range(cols):
-            lum = pow(px[x, y] / 255.0, GAMMA)
-            if lum >= WHITE_FLOOR:
+            if bpx[x, y] > 180:
                 chars.append(" ")
-            else:
-                idx = int((1.0 - lum) * (len(RAMP) - 1) + 0.5)
-                chars.append(RAMP[max(0, min(len(RAMP) - 1, idx))])
+                continue
+            lum = px[x, y] / 255.0
+            val = (1.0 - pow(lum, GAMMA)) if INVERT else pow(lum, GAMMA)
+            val = max(0.0, (val - MIN_VAL) / max(1e-5, 1.0 - MIN_VAL))
+            idx = int(val * (len(RAMP) - 1) + 0.5)
+            chars.append(RAMP[max(0, min(len(RAMP) - 1, idx))])
         lines.append("".join(chars))
-    return lines
+    return lines, cols, rows
 
 
 def identicon_to_rows(img_path):
     """Turn a crisp GitHub identicon/emblem into clean retro block ASCII."""
     im = Image.open(img_path).convert("L")
-    # Crop light outer margin cleanly so the emblem fills the terminal nicely.
     w, h = im.size
     px = im.load()
     xs = [x for y in range(h) for x in range(w) if px[x, y] < 220]
@@ -103,11 +150,7 @@ def identicon_to_rows(img_path):
     for y in range(rows):
         row = []
         for x in range(cols):
-            val = px[x, y]
-            if val < 215:
-                row.append("#" if (x + y) % 2 == 0 else "@")
-            else:
-                row.append(" ")
+            row.append(("#" if (x + y) % 2 == 0 else "@") if px[x, y] < 215 else " ")
         lines.append("".join(row))
     return lines, cols, rows
 
@@ -137,9 +180,9 @@ def fallback_monogram_rows(username):
     return art, len(art[0]), len(art)
 
 
-def render_svg(rows_txt, cols, rows, profile, static=False, mode_label="./portrait.sh"):
-    avail_w = CANVAS_W - PAD_X * 2
-    avail_h = CANVAS_H - TITLEBAR_H - STATUS_H - PAD_Y * 2
+def render_svg(rows_txt, cols, rows, profile, static=False, mode_label="./portrait.sh", pad_x=10, pad_y=8):
+    avail_w = CANVAS_W - pad_x * 2
+    avail_h = CANVAS_H - TITLEBAR_H - STATUS_H - pad_y * 2
 
     # Maintain ~1:1.875 monospace aspect without distortion or overflow.
     aspect = 15 / 8
@@ -238,15 +281,20 @@ def main():
     if is_identicon and os.path.exists(src):
         rows_txt, cols, rows = identicon_to_rows(src)
         mode_label = "./avatar.sh"
+        pad_x, pad_y = 24, 18
     elif os.path.exists(src):
-        rows_txt = image_to_rows(src, COLS, ROWS)
-        cols, rows = COLS, ROWS
+        rows_txt, cols, rows = image_to_rows(src, COLS)
         mode_label = "./portrait.sh"
+        pad_x, pad_y = 10, 8
     else:
         rows_txt, cols, rows = fallback_monogram_rows(profile["username"])
         mode_label = "./whoami.sh"
+        pad_x, pad_y = 24, 18
 
-    svg = render_svg(rows_txt, cols, rows, profile, static=static, mode_label=mode_label)
+    svg = render_svg(
+        rows_txt, cols, rows, profile, static=static,
+        mode_label=mode_label, pad_x=pad_x, pad_y=pad_y,
+    )
     with open(out, "w", encoding="utf-8") as f:
         f.write(svg)
     print(f"wrote {out} ({len(svg)} bytes; {CANVAS_W}x{CANVAS_H}; {cols}x{rows})")
